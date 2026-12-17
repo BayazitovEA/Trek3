@@ -1,0 +1,53 @@
+@inherits LayoutComponentBase
+@inject IJSRuntime JS
+
+@if (ready)
+{
+    <aside class="sidebar">
+        <a href="/" class="brand"><img src="logo.svg" alt="" width="39" height="39" />Пульс</a>
+        <nav aria-label="Разделы">
+            <NavLink href="/" Match="NavLinkMatch.All"><Icon Name="grid"/>Обзор</NavLink>
+            <NavLink href="/journal"><Icon Name="book"/>Журнал</NavLink>
+            <NavLink href="/exercises"><Icon Name="dumbbell"/>Упражнения</NavLink>
+            <NavLink href="/progress"><Icon Name="chart"/>Прогресс</NavLink>
+        </nav>
+        <button class="profile-button" @onclick="ShowProfiles" title="Управление профилями">
+            <span class="avatar">@Initials(State.Current.Name)</span>
+            <span class="profile-info"><strong>@State.Current.Name</strong>
+                <small>@(State.Current.IsDemo ? "Демопрофиль" : "Мой профиль")</small>
+            </span>
+            <Icon Name="switch" Size="18" />
+        </button>
+    </aside>
+    <main @key="State.Current.Id">
+        @Body
+    </main>
+    @if (profiles)
+    {
+        <ProfileDialog OnClose="CloseProfiles" />
+    }
+}
+@code {
+    private bool ready;
+    private bool profiles;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        var id = await JS.InvokeAsync<int>("fitness.profile");
+        State.Load(id);
+        ready = true;
+        StateHasChanged();
+    }
+
+    private void ShowProfiles()
+    {
+        State.Load(State.Current.Id);
+        profiles = true;
+    }
+
+    private async Task CloseProfiles()
+    {
+        profiles = false;
+        await JS.InvokeVoidAsync("fitness.remember", State.Current.Id);
+    }
+}

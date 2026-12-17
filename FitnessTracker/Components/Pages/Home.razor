@@ -1,0 +1,119 @@
+@page "/"
+<PageTitle>Обзор · Пульс</PageTitle>
+
+@{
+    var days = Statistics.Days(State.Workouts, Today, length);
+    int completed = Statistics.ThisWeek(State.Workouts, Today);
+    int goal = State.Current.WeeklyGoal;
+    int percent = (int)Math.Round(completed * 100.0 / goal);
+    var monday = Statistics.Monday(Today);
+}
+<header class="page-head">
+    <div class="page-heading">
+        <h1>Обзор</h1>
+        <span class="date"><Icon Name="calendar" Size="17"/>@Weekday(Today, true), @FullDate(Today)</span>
+    </div>
+    <button class="primary" @onclick="NewWorkout"><Icon Name="plus" Stroke="2.2" />Добавить тренировку</button>
+</header>
+
+<section class="hero">
+    <div class="goal-content">
+        <div class="goal-label"><Icon Name="trophy" Size="21"/>Цель на неделю
+            <button type="button" class="edit-goal" title="Изменить цель" aria-label="Изменить цель" @onclick="EditGoal">
+                <Icon Name="edit" Size="15" />
+            </button>
+        </div>
+        <h2>@completed из @goal @(goal is 1 or 21 ? "тренировки" : "тренировок")</h2>
+        <div class="goal-bar">
+            <progress max="@goal" value="@Math.Min(goal, completed)" aria-label="Выполнение недельной цели"></progress>
+            <b>@percent%</b>
+        </div>
+        <div class="week-note">
+            @if (completed >= goal) { <span>Цель выполнена!</span> }
+            else { <span>@WeekRange(monday)</span> }
+        </div>
+    </div>
+</section>
+<div class="section-head">
+    <h2>Сводка</h2>
+    <select aria-label="Период сводки и графика" class="period" @bind="length">
+        @foreach (int n in new[] { 7, 14, 30 })
+        {
+            <option value="@n">За @n дней</option>
+        }
+    </select>
+</div>
+<section class="stats">
+    <StatCard Label="Тренировки" Value="@Number(days.Sum(d => d.Count))" Icon="dumbbell" Color="violet"
+              Values="days.Select(d => d.Count).ToArray()" />
+    <StatCard Label="Общее время" Value="@Duration(days.Sum(d => d.Minutes))" Icon="time" Color="mint"
+              Values="days.Select(d => d.Minutes).ToArray()" />
+    <StatCard Label="Калории" Value="@(Number(days.Sum(d => d.Calories)) + " ккал")" Icon="fire" Color="orange"
+              Values="days.Select(d => d.Calories).ToArray()" />
+</section>
+<div class="dashboard">
+    <ActivityChart Days="days" />
+    <section class="panel recent">
+        <div class="panel-head"><h2>Последние тренировки</h2>
+            <a class="text-btn" href="/journal">Все <Icon Name="arrow" Size="16"/></a>
+        </div>
+        @if (State.Workouts.Count == 0)
+        {
+            <div class="empty"><Icon Name="book" Size="36"/>В журнале пока нет тренировок
+                <button class="text-btn" @onclick="NewWorkout">Добавить первую</button>
+            </div>
+        }
+        else
+        {
+            @foreach (var w in State.Workouts.Take(4))
+            {
+                <WorkoutRow Item="w" Compact="true" OnOpen="OpenWorkout" />
+            }
+        }
+    </section>
+</div>
+
+@if (selected != null)
+{
+    <WorkoutDialog Item="selected" OnClose="() => selected = null"/>
+}
+@if (goalDraft != null)
+{
+    <Modal Title="Цель на неделю" OnClose="() => goalDraft = null">
+        <form @onsubmit="SaveGoal" @onsubmit:preventDefault>
+            <div class="modal-body">
+                <label>Сколько тренировок планируете?
+                    <input type="number" min="1" max="30" required @bind="goalDraft.WeeklyGoal" />
+                </label>
+                <p class="hint">Прогресс считается с понедельника по воскресенье. Цель сохраняется для следующих недель.</p>
+            </div>
+            <div class="modal-foot">
+                <button class="secondary" type="button" @onclick="() => goalDraft = null">Отмена</button>
+                <button class="primary" type="submit">Сохранить</button>
+            </div>
+        </form>
+    </Modal>
+}
+
+@code {
+    private int length = 7;
+    private Workout? selected;
+    private User? goalDraft;
+    private static string WeekRange(DateOnly day)
+    {
+        var end = day.AddDays(6);
+        return (day.Month == end.Month ? day.Day.ToString() : day.ToString("d MMMM", Ru))
+            + " – " + end.ToString("d MMMM", Ru);
+    }
+    private void NewWorkout() => selected = new Workout();
+    private void OpenWorkout(Workout item) => selected = item;
+    private void EditGoal() => goalDraft = new User
+    {
+        Id = State.Current.Id, Name = State.Current.Name, WeeklyGoal = State.Current.WeeklyGoal
+    };
+    private void SaveGoal()
+    {
+        State.Save(goalDraft!);
+        goalDraft = null;
+    }
+}

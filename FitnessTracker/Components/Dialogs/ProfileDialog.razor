@@ -1,0 +1,59 @@
+<Modal Title="@(edit == null ? "Профили" : edit.Id == 0 ? "Новый профиль" : "Изменить профиль")" OnClose="OnClose">
+    @if (edit == null)
+    {
+        <div class="modal-body">
+            @foreach (var user in State.Users)
+            {
+                <div class="person">
+                    <button class="person-name" @onclick="() => Select(user)">
+                        <span class="avatar">@Initials(user.Name)</span>
+                        <span>@user.Name @if (user.IsDemo) { <small>Демо</small> }</span>
+                        @if (user.Id == State.Current.Id) { <Icon Name="check" /> }
+                    </button>
+                    <button class="icon-btn" title="Изменить профиль" @onclick="() => Edit(user)"><Icon Name="edit" Size="17"/></button>
+                </div>
+            }
+            <button class="secondary full" @onclick="() => Edit(new User())"><Icon Name="plus"/>Новый профиль</button>
+            <p class="hint">У каждого профиля свой журнал и свои замеры. На этом устройстве все профили доступны без пароля.</p>
+        </div>
+    }
+    else
+    {
+        <form @onsubmit="Save" @onsubmit:preventDefault>
+            <div class="modal-body">
+                <label>Имя<input required maxlength="40" @bind="edit.Name" placeholder="Например, Анна" /></label>
+                <label>Тренировок в неделю<input type="number" min="1" max="30" required @bind="edit.WeeklyGoal" /></label>
+                @if (error != null) { <p class="error" role="alert">@error</p> }
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="secondary" @onclick="() => edit = null">Назад</button>
+                <button class="primary" type="submit">@(edit.Id == 0 ? "Создать профиль" : "Сохранить")</button>
+            </div>
+        </form>
+    }
+</Modal>
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    private User? edit;
+    private string? error;
+
+    private void Edit(User user)
+    {
+        error = null;
+        edit = new User { Id = user.Id, Name = user.Name, WeeklyGoal = user.WeeklyGoal };
+    }
+    private Task Select(User user)
+    {
+        State.Load(user.Id);
+        return OnClose.InvokeAsync();
+    }
+    private async Task Save()
+    {
+        try
+        {
+            State.Save(edit!);
+            await OnClose.InvokeAsync();
+        }
+        catch (ValidationError ex) { error = ex.Message; }
+    }
+}

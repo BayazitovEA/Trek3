@@ -1,0 +1,51 @@
+@{
+    decimal low = Points.Min(p => p.Value);
+    decimal high = Points.Max(p => p.Value);
+    var step = Math.Max(0.01m, Math.Ceiling((high-low)*30) / 100);
+    if (high == low) step = 1;
+    var start = Math.Max(0, Math.Round((low+high)/2 - 2*step, 2));
+    decimal Y(decimal value) => (value-start)/(4*step)*100;
+    int first = Points[0].Date.DayNumber;
+    int span = Points[^1].Date.DayNumber - first;
+    decimal X(ProgressPoint p) => span == 0 ? 50 : 100m*(p.Date.DayNumber - first)/span;
+    var line = string.Join(" ", Points.Select(p => $"{Coord(X(p))},{Coord(100-Y(p.Value))}"));
+}
+<div class="plot trend">
+    @for (int i = 0; i <= 4; i++)
+    {
+        <div class="grid-line" style="bottom:@(i*25)%"><span>@Number(start + i * step)</span></div>
+    }
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+            <linearGradient id="fade" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stop-color="#7654ee" stop-opacity=".2"/>
+                <stop offset="100%" stop-color="#7654ee" stop-opacity="0"/>
+            </linearGradient>
+        </defs>
+        @if (Points.Length > 1)
+        {
+            <polygon points="0,100 @line 100,100" fill="url(#fade)" />
+            <polyline points="@line" stroke="#7554e9" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round" fill="none" />
+        }
+    </svg>
+    @foreach (var p in Points)
+    {
+        var description = $"{FullDate(p.Date)} · {Number(p.Value)} {Unit}";
+        <span tabindex="0" role="img" aria-label="@description" class="point @(X(p) < 20 ? "left" : X(p) > 80 ? "right" : "")"
+              style="left:@Coord(X(p))%;bottom:@Coord(Y(p.Value))%">
+            <span class="chart-tip">@description</span>
+        </span>
+    }
+    @for (int i = 0; i <= Math.Min(4, span); i++)
+    {
+        var date = Points[0].Date.AddDays(span * i / Math.Max(1, Math.Min(4, span)));
+        var x = span == 0 ? 50 : 100m * (date.DayNumber - first) / span;
+        <span class="bar-label" style="left:@Coord(x)%">@date.ToString("dd.MM")</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ProgressPoint[] Points { get; set; } = [];
+    [Parameter] public string Unit { get; set; } = "";
+    private static string Coord(decimal n) => n.ToString("0.###", CultureInfo.InvariantCulture);
+}

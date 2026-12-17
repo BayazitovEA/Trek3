@@ -1,0 +1,155 @@
+<Modal Title="@Heading" Css="wide" OnClose="OnClose">
+    @if (confirm)
+    {
+        <div class="modal-body">
+            <p>Удалить «@Item.Name» из журнала? Статистика будет пересчитана.</p>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="secondary" @onclick="() => confirm = false">Отмена</button>
+            <button type="button" class="danger" @onclick="Delete">Удалить тренировку</button>
+        </div>
+    }
+    else if (!editing)
+    {
+        <div class="modal-body">
+            <div class="summary">
+                <span class="tile @Item.Type"><Icon Name="@Item.Type.IconName()" Size="24"/></span>
+                <div><strong>@Item.Type.Title()</strong><p>@FullDate(Item.Date)</p></div>
+            </div>
+            <div class="details">
+                <span><Icon Name="time" Size="18"/>@Duration(Item.Duration)</span>
+                <span><Icon Name="fire" Size="18"/>@Number(Item.Calories) ккал</span>
+            </div>
+            @if (Item.Exercises.Count > 0)
+            {
+                <h3>Упражнения</h3>
+                <div>
+                    @foreach (var entry in Item.Exercises)
+                    {
+                        var ex = Find(entry.ExerciseId);
+                        <div class="fact"><span>@ex.Name</span><strong>@entry.Details(ex.Kind)</strong></div>
+                    }
+                </div>
+            }
+            @if (Item.Notes.Length > 0)
+            {
+                <h3>Заметка</h3><p class="notes">@Item.Notes</p>
+            }
+        </div>
+        <div class="modal-foot">
+            <button class="delete-link" @onclick="() => confirm = true"><Icon Name="trash" Size="18"/>Удалить</button>
+            <button class="primary" @onclick="() => editing = true"><Icon Name="edit" Size="17"/>Изменить</button>
+        </div>
+    }
+    else
+    {
+        <form @onsubmit="Save" @onsubmit:preventDefault>
+            <div class="modal-body">
+                <label>Название тренировки
+                    <input @bind="draft.Name" placeholder="Например, утренний бег" maxlength="80" required />
+                </label>
+                <div class="form-grid">
+                    <label>Тип
+                        <select @bind="draft.Type">
+                            @foreach (var t in Enum.GetValues<WorkoutType>()) { <option value="@t">@t.Title()</option> }
+                        </select>
+                    </label>
+                    <label>Дата
+                        <input type="date" min="1900-01-01" max="@Iso(Today)" @bind="draft.Date" required />
+                    </label>
+                    <label>Время, мин<input type="number" min="1" max="1440" required @bind="draft.Duration" /></label>
+                    <label>Калории, ккал<input type="number" min="0" max="30000" required @bind="draft.Calories" /></label>
+                </div>
+                <div class="exercise-head"><h3>Упражнения</h3>
+                    <button class="text-btn" type="button" @onclick="() => create = true">Создать своё</button>
+                </div>
+                @foreach (var entry in draft.Exercises)
+                {
+                    var ex = Find(entry.ExerciseId);
+                    <div class="entry" @key="entry">
+                        <div class="entry-head">
+                            <strong>@ex.Name</strong>
+                            <button type="button" class="icon-btn" title="Убрать упражнение"
+                                    @onclick="() => draft.Exercises.Remove(entry)"><Icon Name="close" Size="17"/></button>
+                        </div>
+                        <div class="entry-fields">
+                            @if (ex.Kind == ExerciseKind.Strength)
+                            {
+                                <label>Подходы<input type="number" min="1" max="100" required @bind="entry.Sets" /></label>
+                                <label>Повторы<input type="number" min="1" max="1000" required @bind="entry.Reps" /></label>
+                                <label>Вес, кг<input type="number" min="0" max="1000" step="0.01" required @bind="entry.WeightKg"/></label>
+                            }
+                            else
+                            {
+                                @if (ex.Kind == ExerciseKind.Distance)
+                                {
+                                    <label>Путь, км<input type="number" min="0.01" max="1000" step="0.01" required @bind="entry.DistanceKm" /></label>
+                                }
+                                <label>Время, мин<input type="number" min="1" max="1440" required @bind="entry.Minutes" /></label>
+                            }
+                        </div>
+                    </div>
+                }
+                <select class="add-exercise" aria-label="Добавить упражнение" @bind="exerciseId" @bind:after="AddSelected" @key="draft.Exercises.Count">
+                    <option value="0">＋  Добавить упражнение</option>
+                    @foreach (var ex in State.Exercises) { <option value="@ex.Id">@ex.Name</option> }
+                </select>
+                <label>Заметка<textarea rows="2" placeholder="Как прошла тренировка?" @bind="draft.Notes" @bind:event="oninput" maxlength="500"></textarea></label>
+                @if (error != null) { <p class="error" role="alert">@error</p> }
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="secondary" @onclick="OnClose">Отмена</button>
+                <button class="primary" type="submit" disabled="@saving">Сохранить</button>
+            </div>
+        </form>
+    }
+</Modal>
+@if (create)
+{
+    <ExerciseDialog Item="new Exercise()" OnClose="Created"/>
+}
+@code {
+    [Parameter, EditorRequired] public Workout Item { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    private Workout draft = null!;
+    private bool editing, confirm, create, saving;
+    private int exerciseId;
+    private string? error;
+    private string Heading => confirm ? "Удалить тренировку?" : !editing ? Item.Name
+        : Item.Id == 0 ? "Новая тренировка" : "Изменить тренировку";
+
+    protected override void OnInitialized()
+    {
+        draft = Item.Copy();
+        editing = Item.Id == 0;
+    }
+    private Exercise Find(int id) => State.Exercises.First(e => e.Id == id);
+    private void AddSelected()
+    {
+        if (exerciseId == 0) return;
+        draft.Exercises.Add(new WorkoutExercise { ExerciseId = exerciseId, Minutes = draft.Duration });
+        exerciseId = 0;
+    }
+    private void Created(int id)
+    {
+        create = false;
+        exerciseId = id;
+        AddSelected();
+    }
+    private async Task Save()
+    {
+        if (saving) return;
+        saving = true;
+        try
+        {
+            State.Save(draft);
+            await OnClose.InvokeAsync();
+        }
+        catch (ValidationError ex) { error = ex.Message; saving = false; }
+    }
+    private Task Delete()
+    {
+        State.Delete(Item);
+        return OnClose.InvokeAsync();
+    }
+}

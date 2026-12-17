@@ -1,0 +1,47 @@
+<Modal Title="@(confirm ? "Удалить замер?" : Item.Id == 0 ? "Записать вес" : "Изменить замер")" OnClose="OnClose">
+    @if (confirm)
+    {
+        <div class="modal-body"><p>Убрать замер за @FullDate(Item.Date) из истории?</p></div>
+        <div class="modal-foot">
+            <button type="button" class="secondary" @onclick="OnClose">Отмена</button>
+            <button type="button" class="danger" @onclick="Delete">Удалить</button>
+        </div>
+    }
+    else
+    {
+        <form @onsubmit="Save" @onsubmit:preventDefault>
+            <div class="modal-body">
+                <label>Дата<input type="date" min="1900-01-01" max="@Iso(Today)" @bind="draft.Date" required /></label>
+                <label>Вес, кг<input type="number" step="0.01" min="0.01" max="1000" @bind="draft.WeightKg" required /></label>
+                @if (error != null) { <p class="error" role="alert">@error</p> }
+            </div>
+            <div class="modal-foot">
+                @if (Item.Id != 0)
+                {
+                    <button class="delete-link" title="Удалить замер" type="button" @onclick="() => confirm = true"><Icon Name="trash" Size="18" /></button>
+                }
+                <button class="secondary" type="button" @onclick="OnClose">Отмена</button>
+                <button type="submit" class="primary">Сохранить</button>
+            </div>
+        </form>
+    }
+</Modal>
+@code {
+    [Parameter, EditorRequired] public Measurement Item { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    private Measurement draft = null!;
+    private string? error;
+    private bool confirm;
+    protected override void OnInitialized() =>
+        draft = new Measurement { Id = Item.Id, Date = Item.Date, WeightKg = Item.WeightKg };
+    private async Task Save()
+    {
+        try { State.Save(draft); await OnClose.InvokeAsync(); }
+        catch (ValidationError ex) { error = ex.Message; }
+    }
+    private Task Delete()
+    {
+        State.Delete(Item);
+        return OnClose.InvokeAsync();
+    }
+}

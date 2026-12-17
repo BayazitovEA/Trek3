@@ -1,0 +1,41 @@
+@page "/exercises"
+<PageTitle>Упражнения · Пульс</PageTitle>
+<header class="page-head">
+    <h1>Упражнения</h1>
+    <button class="primary" @onclick="() => selected = new()"><Icon Name="plus"/>Добавить упражнение</button>
+</header>
+<section class="panel">
+    <div class="filters">
+        <label class="search"><Icon Name="search" Size="18"/>
+            <input type="search" @bind="search" @bind:event="oninput" placeholder="Найти упражнение" aria-label="Поиск упражнения" />
+        </label>
+        <select @bind="kind" aria-label="Формат упражнения">
+            <option value="">Все форматы</option>
+            @foreach (var k in Enum.GetValues<ExerciseKind>()) { <option value="@k">@k.Title()</option> }
+        </select>
+    </div>
+    @if (!Results.Any())
+    {
+        <div class="empty"><Icon Name="dumbbell" Size="36"/>Упражнения не найдены</div>
+    }
+    <div class="catalog">
+        @foreach (var exercise in Results)
+        {
+            var type = exercise.Kind switch { ExerciseKind.Distance => WorkoutType.Run, ExerciseKind.Timed => WorkoutType.Yoga, _ => WorkoutType.Strength };
+            <button class="workout-row" @onclick="() => selected = exercise">
+                <span class="tile @type"><Icon Name="@type.IconName()" Size="23"/></span>
+                <span class="row-main"><strong>@exercise.Name</strong><small>@exercise.Kind.Title()</small></span>
+                <Icon Name="edit" Size="16" />
+            </button>
+        }
+    </div>
+</section>
+@if (selected != null) { <ExerciseDialog Item="selected" OnClose="() => selected = null" /> }
+
+@code {
+    private Exercise? selected;
+    private string search = "";
+    private ExerciseKind? kind;
+    private IEnumerable<Exercise> Results => State.Exercises.Where(e => (kind == null || kind == e.Kind)
+        && e.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+}

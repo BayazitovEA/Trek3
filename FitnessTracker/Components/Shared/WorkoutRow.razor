@@ -1,0 +1,18 @@
+<button class="workout-row @(Compact ? "compact" : "")" @onclick="() => OnOpen.InvokeAsync(Item)">
+    <span class="tile @Item.Type"><Icon Name="@Item.Type.IconName()" Size="22" /></span>
+    <span class="row-main">
+        <strong>@Item.Name</strong>
+        <small>
+            @(Compact ? ShortDate(Item.Date) : Item.Type.Title())
+            <i></i>@Duration(Item.Duration)
+            @if (!Compact) { <i></i>@Number(Item.Calories)<text> ккал</text> }
+        </small>
+    </span>
+    @if (!Compact) { <span class="journal-date">@FullDate(Item.Date)</span> }
+    <Icon Name="right" Size="17" />
+</button>
+@code {
+    [Parameter, EditorRequired] public Workout Item { get; set; } = null!;
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public EventCallback<Workout> OnOpen { get; set; }
+}

@@ -1,0 +1,113 @@
+@page "/progress"
+<PageTitle>Прогресс · Пульс</PageTitle>
+<header class="page-head">
+    <h1>Прогресс</h1>
+    <button class="primary" @onclick="NewMeasurement"><Icon Name="plus"/>Записать вес</button>
+</header>
+
+@{
+    var exercise = State.Exercises.FirstOrDefault(e => e.Id == exerciseId);
+    var history = exercise == null
+        ? State.Measurements.OrderBy(m => m.Date).Select(m => new ProgressPoint(m.Date, m.WeightKg)).ToArray()
+        : Statistics.ExerciseHistory(State.Workouts, exercise, repetitions);
+    var points = history.Where(p => period == 0 || p.Date > Today.AddDays(-period)).ToArray();
+    var unit = exercise?.Kind switch
+    {
+        ExerciseKind.Distance => "км", ExerciseKind.Timed => "мин",
+        ExerciseKind.Strength when repetitions => "повт.", _ => "кг"
+    };
+    var title = exercise?.Kind switch
+    {
+        ExerciseKind.Distance => "Дистанция за день", ExerciseKind.Timed => "Время за день",
+        ExerciseKind.Strength => repetitions ? "Повторения за день" : "Максимальный вес",
+        _ => "Вес тела"
+    };
+}
+
+<section class="panel progress">
+    <div class="filters">
+        <select class="grow" @bind="exerciseId" aria-label="Что отслеживать">
+            <option value="0">Вес тела</option>
+            <optgroup label="Упражнения">
+                @foreach (var e in State.Exercises) { <option value="@e.Id">@e.Name</option> }
+            </optgroup>
+        </select>
+        @if (exercise?.Kind == ExerciseKind.Strength)
+        {
+            <select @bind="strengthMetric" aria-label="Показатель">
+                <option value="0">Вес снаряда</option>
+                <option value="1">Повторения</option>
+            </select>
+        }
+        <select @bind="period" aria-label="Период прогресса">
+            <option value="7">За 7 дней</option>
+            <option value="30">За 30 дней</option>
+            <option value="90">За 90 дней</option>
+            <option value="0">За всё время</option>
+        </select>
+    </div>
+    @if (points.Length > 0)
+    {
+        var difference = points[^1].Value - points[0].Value;
+        <div class="progress-data">
+            <div><small>@title</small><strong>@Number(points[^1].Value) @unit</strong></div>
+            <div><small>Изменение</small><strong>@(points.Length < 2 ? "—" : $"{(difference > 0 ? "+" : "")}{Number(difference)} {unit}")</strong></div>
+            <div><small>Максимум</small><strong>@Number(points.Max(p => p.Value)) @unit</strong></div>
+        </div>
+        <TrendChart Points="points" Unit="@unit"/>
+    }
+    else
+    {
+        <div class="empty">
+            <Icon Name="chart" Size="36"/>
+            @if (history.Length > 0)
+            {
+                <span>За этот период данных нет.</span>
+                <button class="text-btn" @onclick="() => period = 0">Показать всё время</button>
+            }
+            else if (exercise != null)
+            {
+                <span>Добавьте упражнение «@exercise.Name» в тренировку, чтобы увидеть прогресс.</span>
+                <a class="text-btn" href="/journal">Открыть журнал <Icon Name="arrow" Size="16"/></a>
+            }
+            else { <span>Запишите вес, чтобы начать отслеживать изменения.</span> }
+        </div>
+    }
+</section>
+@if (points.Length > 0)
+{
+    <section class="panel history">
+        <h2>@(exercise == null ? "История замеров" : "История упражнения")</h2>
+        @foreach (var point in points.Reverse())
+        {
+            @if (exercise == null)
+            {
+                <button class="fact" @onclick="() => selected = State.Measurements.Single(m => m.Date == point.Date)">
+                    <Icon Name="weight" Size="19"/><span>@FullDate(point.Date)</span>
+                    <strong>@Number(point.Value) @unit</strong><Icon Name="edit" Size="16"/>
+                </button>
+            }
+            else
+            {
+                <div class="fact"><span>@FullDate(point.Date)</span><strong>@Number(point.Value) @unit</strong></div>
+            }
+        }
+    </section>
+}
+@if (selected != null) { <MeasurementDialog Item="selected" OnClose="() => selected = null"/> }
+
+@code {
+    private int exerciseId, period = 30;
+    private int strengthMetric;
+    private bool repetitions => strengthMetric == 1;
+    private Measurement? selected;
+
+    private void NewMeasurement()
+    {
+        exerciseId = 0;
+        selected = new Measurement
+        {
+            WeightKg = State.Measurements.FirstOrDefault()?.WeightKg ?? 0
+        };
+    }
+}

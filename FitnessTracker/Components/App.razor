@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/" />
+    <title>Пульс · Фитнес-трекер</title>
+    <link rel="icon" type="image/svg+xml" href="logo.svg" />
+    <link rel="stylesheet" href="app.css" />
+    <HeadOutlet @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+</head>
+<body>
+    <Routes @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+    <div id="blazor-error-ui" role="alert">
+        Соединение прервано. <a href="" class="reload">Обновить страницу</a>
+        <button class="dismiss" aria-label="Закрыть">×</button>
+    </div>
+    <script src="app.js"></script>
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>

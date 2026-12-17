@@ -1,0 +1,56 @@
+<section class="panel activity">
+    <div class="panel-head">
+        <h2>Активность</h2>
+        <select class="small-select" aria-label="Показатель активности" @bind="metric">
+            <option value="@Metric.Minutes">Время, мин</option>
+            <option value="@Metric.Calories">Калории, ккал</option>
+            <option value="@Metric.Count">Тренировки</option>
+        </select>
+    </div>
+    @if (Days.All(d => d.Count == 0))
+    {
+        <div class="empty"><Icon Name="chart" Size="36"/>За выбранный период тренировок нет</div>
+    }
+    else
+    {
+        var max = Days.Max(d => d.Value(metric));
+        int unit = max > 400 ? 50 : max > 100 ? 10 : max > 24 ? 5 : 1;
+        var tick = Math.Max(1, (int)Math.Ceiling(max / (4d * unit))) * unit;
+        <div class="plot">
+            @for (int i = 0; i <= 4; i++)
+            {
+                <div class="grid-line" style="bottom:@(i*25)%"><span>@Number(i*tick)</span></div>
+            }
+            <div class="bars len-@Days.Length">
+                @for (int i = 0; i < Days.Length; i++)
+                {
+                    var day = Days[i];
+                    var value = day.Value(metric);
+                    var info = $"{day.Date.ToString("d MMMM", Ru)} · {Number(value)} {Unit(value)}";
+                    var height = value * 100.0 / (4 * tick);
+                    <div class="bar-col @(day.Date == Today ? "today" : "")" tabindex="0" aria-label="@info">
+                        <span class="bar @(value == 0 ? "zero" : "")" style="height:@(height.ToString("0.##", CultureInfo.InvariantCulture))%">
+                            <span class="chart-tip">@info</span>
+                        </span>
+                        @if (Days.Length == 7)
+                        {
+                            <span class="bar-label">@Weekday(day.Date)</span>
+                        }
+                        else if (i % (Days.Length == 14 ? 3 : 5) == 0 || i == Days.Length-1 && Days.Length==30)
+                        {
+                            <span class="bar-label">@day.Date.ToString("dd.MM")</span>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</section>
+@code {
+    [Parameter, EditorRequired] public DayStats[] Days { get; set; } = [];
+    private Metric metric = Metric.Minutes;
+    private string Unit(int n) => metric switch
+    {
+        Metric.Minutes => "мин", Metric.Calories => "ккал", _ => Trainings(n)
+    };
+}

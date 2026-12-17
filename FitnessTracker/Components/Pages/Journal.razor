@@ -1,0 +1,55 @@
+@page "/journal"
+<PageTitle>Журнал · Пульс</PageTitle>
+<header class="page-head">
+    <h1>Журнал тренировок</h1>
+    <button class="primary" @onclick="() => selected = new()"><Icon Name="plus" />Добавить тренировку</button>
+</header>
+<section class="panel">
+    <div class="filters">
+        <label class="search"><Icon Name="search" Size="18" />
+            <input type="search" placeholder="Поиск по тренировкам и упражнениям" aria-label="Поиск"
+                   @bind="search" @bind:event="oninput" />
+        </label>
+        <select @bind="type" aria-label="Тип тренировки">
+            <option value="">Все типы</option>
+            @foreach (var t in Enum.GetValues<WorkoutType>()) { <option value="@t">@t.Title()</option> }
+        </select>
+        <select @bind="period" aria-label="Период журнала">
+            <option value="0">За всё время</option>
+            <option value="7">За 7 дней</option>
+            <option value="30">За 30 дней</option>
+            <option value="90">За 90 дней</option>
+        </select>
+    </div>
+    @if (!Results.Any())
+    {
+        <div class="empty"><Icon Name="book" Size="36"/>
+            @if (State.Workouts.Count == 0) { <span>Добавьте первую тренировку в журнал.</span> }
+            else { <span>Тренировки не найдены</span><button class="text-btn" @onclick="Reset">Сбросить фильтры</button> }
+        </div>
+    }
+    @foreach (var group in Results.GroupBy(w => w.Date.ToString("MMMM yyyy", Ru)))
+    {
+        <h3 class="group-title">@Ru.TextInfo.ToTitleCase(group.Key)</h3>
+        @foreach (var item in group)
+        {
+            <WorkoutRow Item="item" OnOpen="w => selected = w" />
+        }
+    }
+</section>
+@if (selected != null)
+{
+    <WorkoutDialog Item="selected" OnClose="() => selected = null"/>
+}
+@code {
+    private string search = "";
+    private WorkoutType? type;
+    private int period;
+    private Workout? selected;
+    private bool Matches(string value) => value.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase);
+    private IEnumerable<Workout> Results => State.Workouts.Where(w =>
+        (type == null || w.Type == type) && (period == 0 || w.Date > Today.AddDays(-period)) &&
+        (Matches(w.Name) || Matches(w.Notes) || w.Exercises.Any(item =>
+            State.Exercises.Any(e => e.Id == item.ExerciseId && Matches(e.Name)))));
+    private void Reset() { search = ""; type = null; period = 0; }
+}

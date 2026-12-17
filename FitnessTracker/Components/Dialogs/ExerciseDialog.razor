@@ -1,0 +1,63 @@
+<Modal Title="@(confirm ? "Удалить упражнение?" : Item.Id == 0 ? "Новое упражнение" : "Изменить упражнение")" OnClose="Cancel">
+    @if (confirm)
+    {
+        <div class="modal-body">
+            <p>Убрать «@Item.Name» из списка упражнений?</p>
+            @if (error != null) { <p class="error" role="alert">@error</p> }
+        </div>
+        <div class="modal-foot">
+            <button class="secondary" @onclick="Cancel">Отмена</button>
+            <button class="danger" @onclick="Delete">Удалить</button>
+        </div>
+    }
+    else
+    {
+        <form @onsubmit="Save" @onsubmit:preventDefault>
+            <div class="modal-body">
+                <label>Название
+                    <input @bind="draft.Name" maxlength="60" required placeholder="Например, жим ногами" />
+                </label>
+                <label>Формат
+                    <select @bind="draft.Kind">
+                        @foreach (var kind in Enum.GetValues<ExerciseKind>())
+                        {
+                            <option value="@kind">@kind.Title()</option>
+                        }
+                    </select>
+                </label>
+                @if (error != null) { <p class="error" role="alert">@error</p> }
+            </div>
+            <div class="modal-foot">
+                @if (Item.Id != 0)
+                {
+                    <button class="delete-link" type="button" title="Удалить упражнение" @onclick="Confirm">
+                        <Icon Name="trash" Size="18" />
+                    </button>
+                }
+                <button type="button" class="secondary" @onclick="Cancel">Отмена</button>
+                <button type="submit" class="primary">Сохранить</button>
+            </div>
+        </form>
+    }
+</Modal>
+@code {
+    [Parameter, EditorRequired] public Exercise Item { get; set; } = null!;
+    [Parameter] public EventCallback<int> OnClose { get; set; }
+    private Exercise draft = null!;
+    private string? error;
+    private bool confirm;
+    protected override void OnInitialized() =>
+        draft = new Exercise { Id = Item.Id, Name = Item.Name, Kind = Item.Kind };
+    private Task Cancel() => OnClose.InvokeAsync(0);
+    private void Confirm() { confirm = true; error = null; }
+    private async Task Delete()
+    {
+        try { State.Delete(Item); await Cancel(); }
+        catch (ValidationError ex) { error = ex.Message; }
+    }
+    private async Task Save()
+    {
+        try { await OnClose.InvokeAsync(State.Save(draft)); }
+        catch (ValidationError ex) { error = ex.Message; }
+    }
+}

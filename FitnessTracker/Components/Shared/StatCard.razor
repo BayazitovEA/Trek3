@@ -1,0 +1,36 @@
+<article class="panel stat @Color">
+    <span class="tile"><Icon Name="@Icon" Size="23" /></span>
+    <div><p>@Label</p><strong>@Value</strong></div>
+    <svg class="spark" viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+            <linearGradient id="@Color" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stop-color="currentColor" stop-opacity=".24" />
+                <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+            </linearGradient>
+        </defs>
+        <path d="@(path + " L100 44H0Z")" fill="url(#@Color)" />
+        <path d="@path" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" />
+    </svg>
+</article>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string Icon { get; set; } = "";
+    [Parameter] public string Color { get; set; } = "";
+    [Parameter] public int[] Values { get; set; } = [];
+    private string path = "";
+    protected override void OnParametersSet()
+    {
+        var max = Math.Max(1, Values.Max());
+        var step = 100d / (Values.Length - 1);
+        double Y(int i) => 38 - Values[i] * 32d / max;
+        var line = new System.Text.StringBuilder(FormattableString.Invariant($"M0 {Y(0)}"));
+        for (int i = 1; i < Values.Length; i++)
+        {
+            var middle = (i - 0.5) * step;
+            line.Append(FormattableString.Invariant($" C{middle:F2} {Y(i-1):F2} {middle:F2} {Y(i):F2} {i*step:F2} {Y(i):F2}"));
+        }
+        path = line.ToString();
+    }
+}
